@@ -2,6 +2,7 @@ use ashpd::desktop::screenshot::Screenshot;
 use clap::{ArgAction, Parser};
 use std::{collections::HashMap, fs, os::unix::fs::MetadataExt, path::PathBuf};
 use zbus::{Connection, proxy, zvariant::Value};
+use tokio::time::{sleep, Duration};
 
 mod localize;
 
@@ -87,11 +88,10 @@ async fn main() {
     };
 
     let uri = response.uri();
-    let path = match uri.scheme() {
-        "file" => {
-            let response_path = uri
-                .to_file_path()
-                .unwrap_or_else(|_| panic!("unsupported response URI '{uri}'"));
+    println!("{:?}", uri);
+    let path = match uri.as_str() {
+        uri if uri.starts_with("file") => {
+            let response_path = uri;
             if let Some(picture_dir) = picture_dir {
                 let date = jiff::Zoned::now();
                 let filename = format!("Screenshot_{}.png", date.strftime("%Y-%m-%d_%H-%M-%S"));
@@ -112,10 +112,10 @@ async fn main() {
 
                 path.to_string_lossy().to_string()
             } else {
-                response_path.to_string_lossy().to_string()
+                response_path.to_string().to_string()
             }
         }
-        "clipboard" => String::new(),
+        uri if uri.starts_with("clipboard") => String::new(),
         scheme => panic!("unsupported scheme '{}'", scheme),
     };
 
@@ -148,4 +148,6 @@ async fn main() {
             .await
             .expect("failed to send notification");
     }
+
+    sleep(Duration::from_secs(30)).await;
 }
